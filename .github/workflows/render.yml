@@ -21,10 +21,10 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install ffmpeg, backup voice and fonts
+      - name: Install ffmpeg, backup voice, fonts and graphics libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg espeak-ng fonts-dejavu-core
+          sudo apt-get install -y ffmpeg espeak-ng fonts-dejavu-core libegl1 libgl1 libglu1-mesa libfontconfig1 libfreetype6
 
       - name: Install Python packages
         run: pip install skia-python numpy edge-tts
