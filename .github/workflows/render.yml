@@ -7,6 +7,14 @@ on:
         description: "Episode number to render"
         required: true
         default: "1"
+      mode:
+        description: "video = make the episode, voice_samples = hear all voices and choose"
+        required: true
+        type: choice
+        default: video
+        options:
+          - video
+          - voice_samples
 
 jobs:
   render:
@@ -30,10 +38,15 @@ jobs:
         run: pip install skia-python numpy edge-tts
 
       - name: Render the episode
+        if: ${{ github.event.inputs.mode == 'video' }}
         run: python render_episode.py --episode ${{ github.event.inputs.episode }}
 
-      - name: Save the video
+      - name: Make voice samples
+        if: ${{ github.event.inputs.mode == 'voice_samples' }}
+        run: python render_episode.py --voices
+
+      - name: Save the results
         uses: actions/upload-artifact@v4
         with:
-          name: episode-${{ github.event.inputs.episode }}
+          name: episode-${{ github.event.inputs.episode }}-${{ github.event.inputs.mode }}
           path: output/
