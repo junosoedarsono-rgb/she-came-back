@@ -215,10 +215,13 @@ EXPR = {
     "worried": dict(eo=1.05, li=0, lo=8, by=-84, bt=18, pu=0.8, mouth="wobble", blush=0.4, sweat=True),
     "flustered": dict(eo=0.9, li=0, lo=0, by=-78, bt=8, pu=1.15, mouth="smile", blush=1.0, hearts=True),
     "curious": dict(eo=1.1, li=0, lo=0, by=-90, bt=-4, pu=1.1, mouth="smile", blush=0.4, asym=-14, fx="question"),
+    "heartbroken": dict(eo=0.95, li=0, lo=14, by=-76, bt=22, pu=1.2, mouth="quiver", blush=0.5, tear=True, fx="gloom"),
+    "cry": dict(eo=0.85, li=0, lo=18, by=-72, bt=26, pu=1.25, mouth="quiver", blush=0.8, tear=True, cry=True,
+                fx="gloom"),
     "laugh": dict(eo=1.0, li=0, lo=0, by=-80, bt=-2, pu=1.0, mouth="grin", blush=0.8, closed=True),
 }
 NUM_KEYS = ("eo", "li", "lo", "by", "bt", "pu", "blush", "asym")
-OTHER_KEYS = ("mouth", "sweat", "tear", "hearts", "sparkle", "closed", "fx")
+OTHER_KEYS = ("mouth", "sweat", "tear", "hearts", "sparkle", "closed", "fx", "cry")
 
 
 def blend_expr(a, b, k):
@@ -513,7 +516,19 @@ def face(cv, who, C, E, talk, t, look, boost):
             lash.moveTo(outer_x, top + lo + 8)
             lash.lineTo(outer_x + sx * 17, top + lo - 8)
             cv.drawPath(lash, stroke(OUT, 7))
-        if E.get("tear") and sx == 1:
+        if E.get("cry"):
+            for kk in range(2):
+                ph_ = (t * 0.9 + kk * 0.5 + (0.2 if sx == 1 else 0)) % 1.0
+                ty_ = ey + ry - 6 + ph_ * 120
+                a_ = int(255 * (1 - ph_ * 0.8))
+                cv.drawLine(ex + sx * 6, ey + ry - 4, ex + sx * 10, ty_ - 8, stroke("#8FD3FF", 9, 150))
+                td2 = skia.Path()
+                td2.moveTo(ex + sx * 10, ty_ - 18)
+                td2.quadTo(ex + sx * 24, ty_ + 8, ex + sx * 10, ty_ + 16)
+                td2.quadTo(ex + sx * -4, ty_ + 8, ex + sx * 10, ty_ - 18)
+                cv.drawPath(td2, fill("#8FD3FF", a_))
+                cv.drawPath(td2, stroke(OUT, 3, a_))
+        if E.get("tear") and sx == 1 and not E.get("cry"):
             td = skia.Path()
             td.moveTo(ex + 22, ey + ry - 4)
             td.quadTo(ex + 34, ey + ry + 26, ex + 22, ey + ry + 40)
@@ -620,6 +635,13 @@ def mouth(cv, C, E, talk, t):
         oval(cv, 0, 10, 20, 28, fill("#7B1E34"))
         oval(cv, 0, 10, 20, 28, stroke(OUT, 6))
         oval(cv, 0, 24, 12, 9, fill("#FF7A93"))
+    elif kind == "quiver":
+        j = math.sin(t * 34) * 2.5
+        p = skia.Path()
+        p.moveTo(-32, 26 + j)
+        p.quadTo(-12, 4 - j, 0, 6)
+        p.quadTo(12, 4 + j, 32, 26 - j)
+        cv.drawPath(p, stroke(lip, 8))
     elif kind == "fake":
         p = skia.Path()
         p.moveTo(-42, 0)
@@ -1145,20 +1167,30 @@ def prop_vote(cv, opts, t, vtime):
 # ----------------------------------------------------------------------------
 # AUDIO: voices, sound effects, music
 # ----------------------------------------------------------------------------
-# Three clearly different young voices. If the first voice is missing the next is tried.
-# TIP: run the workflow with mode "voice_samples" to hear every voice and pick your favourites,
-# then move your favourite to the FRONT of that character's list.
+# Three clearly different young voices.
+# The main engine is Kokoro (free, runs on the GitHub computer, sounds much more natural).
+# If it ever fails, the script falls back to Microsoft edge-tts voices, then to robot voices.
+#   k_speed = how fast they talk (bigger = more energetic)
+#   k_shift = pitch (1.00 = normal, 1.08 = higher and lighter)
+# TIP: run the workflow with mode "voice_samples" to hear lots of voices and pick favourites,
+# then change the "kokoro" name for that character below.
 VOICES = {
-    "ethan": dict(edge=["en-US-BrianMultilingualNeural", "en-US-AndrewMultilingualNeural",
-                        "en-US-BrianNeural", "en-US-AndrewNeural", "en-US-GuyNeural"],
-                  rate="+4%", pitch="+3Hz", esp="-v en-us+m3 -s 172 -p 44"),
-    "lily": dict(edge=["en-US-AvaMultilingualNeural", "en-US-EmmaMultilingualNeural",
-                       "en-US-AriaNeural", "en-US-JennyNeural"],
-                 rate="+6%", pitch="+3Hz", esp="-v en-us+f3 -s 186 -p 78"),
-    "sophia": dict(edge=["en-GB-LibbyNeural", "en-IE-EmilyNeural", "en-US-MichelleNeural",
-                         "en-US-EmmaMultilingualNeural"],
-                   rate="-3%", pitch="+0Hz", esp="-v en-gb+f2 -s 165 -p 48"),
+    "ethan": dict(kokoro="am_eric", k_speed=1.08, k_shift=1.05,
+                  edge=["en-US-BrianMultilingualNeural", "en-US-AndrewMultilingualNeural", "en-US-BrianNeural"],
+                  rate="+8%", pitch="+8Hz", esp="-v en-us+m3 -s 172 -p 50"),
+    "lily": dict(kokoro="af_bella", k_speed=1.12, k_shift=1.07,
+                 edge=["en-US-AvaMultilingualNeural", "en-US-EmmaMultilingualNeural", "en-US-AriaNeural"],
+                 rate="+10%", pitch="+16Hz", esp="-v en-us+f3 -s 190 -p 85"),
+    "sophia": dict(kokoro="bf_alice", k_speed=1.03, k_shift=1.04,
+                   edge=["en-GB-LibbyNeural", "en-IE-EmilyNeural", "en-US-MichelleNeural"],
+                   rate="+2%", pitch="+12Hz", esp="-v en-gb+f2 -s 168 -p 62"),
 }
+KOKORO_URLS = {
+    "kokoro-v1.0.onnx": "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx",
+    "voices-v1.0.bin": "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin",
+}
+KOKORO = None
+KOKORO_OK = True
 EDGE_OK = True
 
 
@@ -1174,23 +1206,91 @@ def read_wav(path):
     return data
 
 
+def save_mono_wav(path, samples, sr):
+    pcm = (np.clip(np.asarray(samples, dtype=np.float32), -1, 1) * 32767).astype(np.int16)
+    with wave.open(path, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(sr)
+        w.writeframes(pcm.tobytes())
+
+
+def kokoro_load():
+    global KOKORO, KOKORO_OK
+    if KOKORO is not None or not KOKORO_OK:
+        return KOKORO
+    try:
+        from kokoro_onnx import Kokoro
+        mdir = os.path.join(WORK, "models")
+        os.makedirs(mdir, exist_ok=True)
+        for fn, url in KOKORO_URLS.items():
+            p = os.path.join(mdir, fn)
+            if not os.path.exists(p):
+                print("  downloading the voice model (one time):", fn)
+                urllib.request.urlretrieve(url, p)
+        KOKORO = Kokoro(os.path.join(mdir, "kokoro-v1.0.onnx"), os.path.join(mdir, "voices-v1.0.bin"))
+    except Exception as e:  # noqa
+        KOKORO_OK = False
+        print("  Kokoro voices are not available:", type(e).__name__, e)
+    return KOKORO
+
+
+def kokoro_to_wav(voice, text, speed, shift, out):
+    k = kokoro_load()
+    if k is None:
+        return False
+    try:
+        samples, sr = k.create(text, voice=voice, speed=speed,
+                               lang="en-gb" if voice.startswith("b") else "en-us")
+        tmp = out + ".raw.wav"
+        save_mono_wav(tmp, samples, sr)
+        af = f"asetrate={int(sr * shift)},aresample={SR},atempo={1 / shift:.4f}"
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", tmp, "-af", af, "-ar", str(SR), "-ac", "1", out],
+                       check=True)
+        return True
+    except Exception as e:  # noqa
+        print("  Kokoro failed:", type(e).__name__, e)
+        return False
+
+
 async def _edge(txt, voice, rate, pitch, out):
     import edge_tts
     c = edge_tts.Communicate(txt, voice, rate=rate, pitch=pitch)
     await asyncio.wait_for(c.save(out), 30)
 
 
+def tighten(d, gap=0.13):
+    """Cuts long silences inside a sentence so the voice flows and keeps going."""
+    win = int(0.012 * SR)
+    e = np.sqrt(np.convolve(d ** 2, np.ones(win) / win, mode="same"))
+    quiet = e < (0.05 * np.percentile(e, 95) + 1e-5)
+    keep = int(gap * SR)
+    edges = np.flatnonzero(np.diff(np.concatenate(([0], quiet.astype(int), [0]))))
+    out, pos = [], 0
+    for a, b in zip(edges[0::2], edges[1::2]):
+        if b - a > keep + int(0.04 * SR):
+            out.append(d[pos:a + keep // 2])
+            pos = b - keep // 2
+    out.append(d[pos:])
+    return np.concatenate(out) if out else d
+
+
 def synth(who, line):
     global EDGE_OK
     os.makedirs(WORK, exist_ok=True)
     V = VOICES[who]
+    speed = line.get("speed", V["k_speed"])
+    shift = line.get("shift", V["k_shift"])
     rate = line.get("rate", V["rate"])
     pitch = line.get("pitch", V["pitch"])
-    key = hashlib.md5(f"{who}|{line['text']}|{rate}|{pitch}|{EDGE_OK}|{V['edge'][0]}".encode()).hexdigest()[:12]
+    key = hashlib.md5(f"v3|{who}|{line['text']}|{speed}|{shift}|{rate}|{pitch}|{V['kokoro']}|{KOKORO_OK}|{EDGE_OK}"
+                      .encode()).hexdigest()[:12]
     wavp = os.path.join(WORK, f"voice_{key}.wav")
     if not os.path.exists(wavp):
-        done = False
-        if EDGE_OK:
+        done = kokoro_to_wav(V["kokoro"], line["text"], speed, shift, wavp)
+        if done:
+            print(f"  voice ok  {who:6s} kokoro:{V['kokoro']}")
+        if not done and EDGE_OK:
             for v in V["edge"]:
                 mp3 = os.path.join(WORK, f"voice_{key}.mp3")
                 try:
@@ -1211,38 +1311,39 @@ def synth(who, line):
                 subprocess.run(cmd, check=True)
             except Exception as e:  # noqa
                 print("  no voice engine available, using silence:", e)
-                sig = np.zeros(int(1.6 * SR), dtype=np.float32)
-                with wave.open(wavp, "wb") as w:
-                    w.setnchannels(1)
-                    w.setsampwidth(2)
-                    w.setframerate(SR)
-                    w.writeframes((sig * 32767).astype(np.int16).tobytes())
+                save_mono_wav(wavp, np.zeros(int(1.6 * SR)), SR)
     d = read_wav(wavp)
     idx = np.where(np.abs(d) > 0.012)[0]
     if len(idx):
-        d = d[max(0, idx[0] - int(0.04 * SR)): idx[-1] + int(0.08 * SR)]
+        d = d[max(0, idx[0] - int(0.03 * SR)): idx[-1] + int(0.06 * SR)]
+    d = tighten(d)
     rms = float(np.sqrt(np.mean(d ** 2)) + 1e-6)
-    d = np.clip(d * (0.13 / rms), -0.98, 0.98).astype(np.float32)
-    return d
+    return np.clip(d * (0.13 / rms), -0.98, 0.98).astype(np.float32)
 
 
 def voice_samples():
-    """Makes one short sample for every candidate voice so you can listen and choose."""
+    """Makes a short sample for lots of voices so you can listen and choose."""
     out = os.path.join(OUTDIR, "voice_samples")
     os.makedirs(out, exist_ok=True)
     lines = {"ethan": "Maybe I'll tell you after practice. Okay, maybe not.",
-             "lily": "Rude! Okay, mystery boy. I'm getting coffee. Don't run away!",
+             "lily": "Hey Ethan, why are you hiding your hand? Wait, are those dance tickets?",
              "sophia": "I know you probably hate me, but I came back for you."}
-    extra = ["en-US-AnaNeural", "en-US-MichelleNeural", "en-US-AriaNeural", "en-US-JennyNeural",
-             "en-US-EmmaMultilingualNeural", "en-US-AvaMultilingualNeural", "en-GB-LibbyNeural",
-             "en-GB-MaisieNeural", "en-IE-EmilyNeural", "en-AU-NatashaNeural", "en-CA-ClaraNeural",
-             "en-US-BrianMultilingualNeural", "en-US-AndrewMultilingualNeural", "en-US-EricNeural",
-             "en-US-RogerNeural", "en-US-SteffanNeural", "en-US-ChristopherNeural"]
+    girls = ["af_bella", "af_jessica", "af_heart", "af_sarah", "af_nova", "af_sky", "af_river", "af_nicole",
+             "bf_alice", "bf_isabella", "bf_lily", "bf_emma"]
+    boys = ["am_eric", "am_liam", "am_puck", "am_michael", "am_adam", "bm_lewis"]
     for who, txt in lines.items():
-        for v in dict.fromkeys(VOICES[who]["edge"] + extra):
-            path = os.path.join(out, f"{who}__{v}.mp3")
+        for v in (boys if who == "ethan" else girls):
+            path = os.path.join(out, f"kokoro_{who}__{v}.wav")
+            if kokoro_to_wav(v, txt, VOICES[who]["k_speed"], VOICES[who]["k_shift"], path):
+                print("sample ok:", path)
+    extra = ["en-US-AvaMultilingualNeural", "en-US-EmmaMultilingualNeural", "en-US-BrianMultilingualNeural",
+             "en-US-AndrewMultilingualNeural", "en-US-AriaNeural", "en-US-JennyNeural", "en-GB-LibbyNeural",
+             "en-IE-EmilyNeural", "en-US-MichelleNeural"]
+    for who, txt in lines.items():
+        for v in extra:
+            path = os.path.join(out, f"edge_{who}__{v}.mp3")
             try:
-                asyncio.run(_edge(txt, v, "+0%", "+0Hz", path))
+                asyncio.run(_edge(txt, v, VOICES[who]["rate"], VOICES[who]["pitch"], path))
                 print("sample ok:", path)
             except Exception as e:  # noqa
                 print("skip", v, type(e).__name__)
@@ -1456,13 +1557,12 @@ def write_wav(path, sig):
 XF = 0.45   # length of the soft dissolve between scenes (seconds)
 
 TILT = {"curious": 6, "sad": -4, "hurt": -3, "hurt_smile": -4, "teasing": 5, "flustered": -4,
-        "worried": -3, "smirk": 3, "soft": -2, "nervous": 2}
+        "worried": -3, "smirk": 3, "soft": -2, "nervous": 2, "heartbroken": -5, "cry": -6}
 
 
 def episode1():
     E, L, S = "ethan", "lily", "sophia"
     tk = lambda: ("tickets", dict(anchor=E, dx=235, dy=250, s=0.7, shake=True))  # noqa
-    cups = lambda: ("cups", dict(x=540, y=1090, s=1.0, spill=1.9))  # noqa
 
     # ---- 1. HOOK (one steady shot, no cuts) ---------------------------------
     hook = dict(
@@ -1483,19 +1583,19 @@ def episode1():
               L: dict(x=-.35, y=880, s=.8, e="curious"),
               S: dict(x=-.40, y=880, s=.8, e="cold")},
         beats=[
-            dict(say=dict(who=L, text="Hey! Why are you hiding your hand?"), pre=0.85, cam=("wide", 1.0, 0.04),
+            dict(say=dict(who=L, text="Hey Ethan, why are you hiding your hand?"), pre=0.85, cam=("wide", 1.0, 0.04),
                  move={L: dict(x=.28, t=(0, 0.8))}, expr={L: "curious", E: "nervous"}),
-            dict(say=dict(who=E, text="I'm not hiding anything!", rate="+10%"), cam=(E, 1.6, 0.04),
+            dict(say=dict(who=E, text="What? I'm not hiding anything!", speed=1.12), cam=(E, 1.6, 0.04),
                  expr={E: "nervous", L: "curious"}),
-            dict(say=dict(who=L, text="Wait... dance tickets?! Two of them? Who's the lucky girl?", rate="+8%"),
+            dict(say=dict(who=L, text="Wait, are those dance tickets, two of them? So who's the lucky girl?", speed=1.15),
                  cam=(L, 1.6, 0.04), expr={L: "excited", E: "nervous"}, sfx=[(0.0, "pop", 0.4)],
                  props=[("tickets", dict(anchor=L, dx=140, dy=330, s=0.62, shake=False))]),
             dict(say=dict(who=E, text="Maybe I'll tell you after practice."), cam=(E, 1.7, 0.04),
                  expr={E: "smirk", L: "curious"}),
-            dict(say=dict(who=L, text="Rude! Okay, mystery boy. I'm getting coffee. Don't run away!", rate="+8%"),
+            dict(say=dict(who=L, text="Rude! Okay, mystery boy, I'll be right back, so don't run away!", speed=1.15),
                  cam=(L, 1.55, 0.03), expr={L: [(0, "teasing"), (2.3, "flustered")], E: "smirk"},
                  move={L: dict(x=-.40, t=(2.7, "end"))}, pad=0.3),
-            dict(say=dict(who=E, text="She smiled at me. Today's the day.", vo=True), cam=(E, 1.8, 0.05),
+            dict(say=dict(who=E, text="She smiled at me, and I knew today was the day.", vo=True), cam=(E, 1.8, 0.05),
                  expr={E: "hopeful"}, pad=0.15),
             # Sophia walks in, everything goes quiet
             dict(dur=2.5, mood="hush", cam=(S, 1.3, 0.04), tint=("#1E2A78", 55),
@@ -1503,11 +1603,11 @@ def episode1():
                  expr={S: "cold", E: [(0, "hopeful"), (1.7, "shocked")]},
                  sfx=[(0.0, "whoosh", 0.25)],
                  whispers=[("Is that... Sophia?", 300, 560, 0.7), ("She's BACK?!", 790, 700, 1.2)]),
-            dict(say=dict(who=E, text="...Sophia?"), mood="hush", cam=(E, 1.7, 0.05), expr={E: "shocked", S: "cold"},
+            dict(say=dict(who=E, text="Sophia?"), mood="hush", cam=(E, 1.7, 0.05), expr={E: "shocked", S: "cold"},
                  tint=("#1E2A78", 55), sfx=[(0.0, "heart", 0.3)]),
             dict(say=dict(who=S, text="Hi, Ethan."), mood="sad", cam=(S, 1.7, 0.04), expr={S: "soft", E: "nervous"},
                  tint=("#1E2A78", 40)),
-            dict(say=dict(who=E, text="You left. Six months. No call. Nothing."), mood="sad", cam=(E, 1.6, 0.04),
+            dict(say=dict(who=E, text="You left for six months, no call, nothing."), mood="sad", cam=(E, 1.6, 0.04),
                  expr={E: "hurt", S: "soft"}, tint=("#1E2A78", 40)),
             dict(say=dict(who=S, text="I know you probably hate me, but I came back for you."), mood="sad",
                  cam=(S, 1.9, 0.05), expr={S: [(0, "sad"), (2.4, "soft")], E: "hurt"}, tint=("#1E2A78", 40),
@@ -1518,21 +1618,21 @@ def episode1():
                  tint=("#1E2A78", 40), pad=0.45),
         ])
 
-    # ---- 3. LILY HEARS EVERYTHING ----------------------------------------------
+    # ---- 3. LILY HEARS EVERYTHING (she gets really sad) -------------------------------------
     corner = dict(
-        bg="hallway", blur=7, mood="tense", corner=True,
+        bg="hallway", blur=7, mood="sad", corner=True,
         cast={L: dict(x=.42, y=800, s=1.3, e="shocked")},
         beats=[
             dict(dur=1.3, fixed=True, cam=(L, 1.12, 0.03), expr={L: "shocked"}, tint=("#0A2A6E", 35),
-                 props=[cups()], sfx=[(0.0, "heart", 0.35)], look={L: -0.9}),
-            dict(dur=1.3, fixed=True, cam=(L, 1.18, 0.03), expr={L: [(0, "shocked"), (0.55, "hurt_smile")]},
-                 tint=("#0A2A6E", 35), props=[cups()], sfx=[(1.0, "splash", 0.5)], look={L: -0.4}),
-            dict(dur=1.5, fixed=True, cam=(L, 1.24, 0.03), expr={L: [(0, "hurt_smile"), (0.9, "sad")]},
-                 tint=("#0A2A6E", 35), props=[cups()], look={L: 0.0}),
+                 sfx=[(0.0, "heart", 0.35)], look={L: -0.9}),
+            dict(dur=1.4, fixed=True, cam=(L, 1.2, 0.03), expr={L: [(0, "shocked"), (0.5, "heartbroken")]},
+                 tint=("#0A2A6E", 40), look={L: -0.7}),
+            dict(dur=1.9, fixed=True, cam=(L, 1.3, 0.03), expr={L: "cry"}, tint=("#0A2A6E", 45),
+                 look={L: -0.2}),
         ])
 
     # ---- 4. THAT NIGHT: TWO MESSAGES -----------------------------------------------
-    msg1 = "Hey! Pizza tomorrow? You still haven't told me who the lucky girl is!"
+    msg1 = "Hey, pizza tomorrow? You still haven't told me who the lucky girl is!"
     night = dict(
         bg="bedroom", blur=4, mood="sad",
         cast={E: dict(x=.5, y=340, s=.95, e="worried")},
@@ -1545,8 +1645,8 @@ def episode1():
             dict(say=dict(who=L, text=msg1, rate="+8%"), phone=True, sub=False, pre=0.25, expr={E: "happy"},
                  msg=dict(who=L, text=msg1, at="voice"), cam=("wide", 1.0, 0.0), sfx=[(0.2, "ding", 0.7)]),
             dict(dur=1.2, mood="tense", phone=True, typing=(L, 0.55), expr={E: "nervous"}, cam=("wide", 1.0, 0.0)),
-            dict(say=dict(who=S, text="Old basketball court. Nine tonight. Please come. I'll tell you everything.",
-                          rate="-4%"),
+            dict(say=dict(who=S, text="Old basketball court, nine tonight. Please come, I'll tell you everything.",
+                          speed=1.05),
                  mood="tense", phone=True, sub=False, pre=0.6, expr={E: "shocked"},
                  msg=dict(who=S, text="Old basketball court. 9 PM tonight. Please come. I'll tell you everything.",
                           at="voice"),
@@ -1559,7 +1659,7 @@ def episode1():
     vote = dict(
         bg="vote", blur=0, mood="tense_soft",
         cast={E: dict(x=.5, y=330, s=.95, e="worried")},
-        beats=[dict(say=dict(who=E, text="Comment A, B or C. I really don't know what to do.", vo=True),
+        beats=[dict(say=dict(who=E, text="Comment A, B or C, I really don't know what to do.", vo=True),
                     vote=True, sub=False, pad=1.9, fixed=True, expr={E: "worried"}, cam=("wide", 1.0, 0.0),
                     sfx=[(0.0, "rise", 0.25)])])
 
