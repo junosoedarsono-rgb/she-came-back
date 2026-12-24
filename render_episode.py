@@ -1215,6 +1215,56 @@ def prop_ball(cv, x, y, r, t):
     cv.restore()
 
 
+def prop_poll(cv, opts, votes, winner, t):
+    text(cv, "YOU VOTED!", 540, 330, 132, "#FFE14D", "#2B1730", 0.16)
+    text(cv, "LAST EPISODE'S POLL", 540, 412, 52, "#FFFFFF", OUT, 0.2)
+    cols = {"A": "#FF5A5F", "B": "#2FA8FF", "C": "#22C55E"}
+    for i, letter in enumerate("ABC"):
+        t0 = 0.1 + i * 0.18
+        if t < t0:
+            continue
+        pct = votes[letter]
+        win = letter == winner
+        glow = clamp((t - 1.9) * 3)
+        k = bounce((t - t0) * 4)
+        if win:
+            k *= 1 + glow * (0.04 + 0.015 * math.sin(t * 7))
+        else:
+            k *= 1 - 0.04 * glow
+        grow = ease((t - 0.35 - i * 0.18) / 1.0)
+        cv.save()
+        cv.translate(540, 500 + i * 330 + 140)
+        cv.scale(k, k)
+        if win and glow > 0:
+            rrect(cv, -482, -162, 482, 162, 56, fill("#FFD23F", int(230 * glow)))
+        rrect(cv, -460, -140, 460, 140, 44, fill(cols[letter]))
+        rrect(cv, -460, -140, 460, 140, 44, stroke(OUT, 7))
+        oval(cv, -390, -62, 44, 44, fill("#FFFFFF"))
+        oval(cv, -390, -62, 44, 44, stroke(OUT, 5))
+        text(cv, letter, -390, -42, 58, cols[letter], None)
+        for j, ln in enumerate(wrap(opts[letter], 40, 690)[:2]):
+            text(cv, ln, -322, -64 + j * 46, 40, "#FFFFFF", OUT, 0.18, align="left")
+        rrect(cv, -420, 28, 420, 104, 38, fill("#FFFFFF", 90))
+        w = max(10.0, 840 * (pct / 60.0) * grow)
+        rrect(cv, -420, 28, -420 + w, 104, 38, fill("#FFFFFF"))
+        text(cv, f"{int(round(pct * grow))}%", -420 + max(w, 150) - 22, 90, 56, cols[letter], None, align="right")
+        if win and glow > 0:
+            cv.save()
+            cv.translate(310, -150)
+            cv.rotate(-8)
+            cv.scale(glow, glow)
+            text(cv, "WINNER!", 0, 0, 56, "#FFE14D", OUT, 0.22)
+            cv.restore()
+        cv.restore()
+    if t > 2.5:
+        k = 1 + 0.04 * math.sin(t * 6)
+        cv.save()
+        cv.translate(540, 1590)
+        cv.scale(k, k)
+        text(cv, "WHAT HAPPENED NEXT...", 0, 0, 58, "#FFFFFF", OUT, 0.2)
+        cv.restore()
+
+
 def prop_whisper(cv, label, x, y, t, delay):
     if t < delay:
         return
@@ -1349,16 +1399,16 @@ def prop_vote(cv, opts, t, vtime, follow="FOLLOW FOR PART 2"):
 # TIP: run the workflow with mode "voice_samples" to hear lots of voices and pick favourites,
 # then change the "kokoro" name for that character below.
 VOICES = {
-    "ethan": dict(kokoro="am_eric", k_speed=1.08, k_shift=1.05,
+    "ethan": dict(kokoro="am_eric", k_speed=1.0, k_shift=1.04,
                   edge=["en-US-BrianMultilingualNeural", "en-US-AndrewMultilingualNeural", "en-US-BrianNeural"],
                   rate="+8%", pitch="+8Hz", esp="-v en-us+m3 -s 172 -p 50"),
-    "lily": dict(kokoro="af_bella", k_speed=1.12, k_shift=1.07,
+    "lily": dict(kokoro="af_bella", k_speed=1.03, k_shift=1.05,
                  edge=["en-US-AvaMultilingualNeural", "en-US-EmmaMultilingualNeural", "en-US-AriaNeural"],
                  rate="+10%", pitch="+16Hz", esp="-v en-us+f3 -s 190 -p 85"),
-    "max": dict(kokoro="am_michael", k_speed=1.06, k_shift=1.03,
+    "max": dict(kokoro="am_michael", k_speed=1.0, k_shift=1.02,
                 edge=["en-US-AndrewMultilingualNeural", "en-US-EricNeural", "en-US-GuyNeural"],
                 rate="+4%", pitch="+2Hz", esp="-v en-us+m1 -s 165 -p 38"),
-    "sophia": dict(kokoro="bf_alice", k_speed=1.03, k_shift=1.04,
+    "sophia": dict(kokoro="bf_alice", k_speed=0.97, k_shift=1.02,
                    edge=["en-GB-LibbyNeural", "en-IE-EmilyNeural", "en-US-MichelleNeural"],
                    rate="+2%", pitch="+12Hz", esp="-v en-gb+f2 -s 168 -p 62"),
 }
@@ -1417,11 +1467,11 @@ def kokoro_to_wav(voice, text, speed, shift, out):
     if k is None:
         return False
     try:
-        samples, sr = k.create(text, voice=voice, speed=speed,
+        samples, sr = k.create(text, voice=voice, speed=max(0.5, speed / shift),
                                lang="en-gb" if voice.startswith("b") else "en-us")
         tmp = out + ".raw.wav"
         save_mono_wav(tmp, samples, sr)
-        af = f"asetrate={int(sr * shift)},aresample={SR},atempo={1 / shift:.4f}"
+        af = f"asetrate={int(sr * shift)},aresample={SR}"
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", tmp, "-af", af, "-ar", str(SR), "-ac", "1", out],
                        check=True)
         return True
@@ -1436,7 +1486,7 @@ async def _edge(txt, voice, rate, pitch, out):
     await asyncio.wait_for(c.save(out), 30)
 
 
-def tighten(d, gap=0.13):
+def tighten(d, gap=0.2):
     """Cuts long silences inside a sentence so the voice flows and keeps going."""
     win = int(0.012 * SR)
     e = np.sqrt(np.convolve(d ** 2, np.ones(win) / win, mode="same"))
@@ -1460,7 +1510,7 @@ def synth(who, line):
     shift = line.get("shift", V["k_shift"])
     rate = line.get("rate", V["rate"])
     pitch = line.get("pitch", V["pitch"])
-    key = hashlib.md5(f"v3|{who}|{line['text']}|{speed}|{shift}|{rate}|{pitch}|{V['kokoro']}|{KOKORO_OK}|{EDGE_OK}"
+    key = hashlib.md5(f"v4|{who}|{line['text']}|{speed}|{shift}|{rate}|{pitch}|{V['kokoro']}|{KOKORO_OK}|{EDGE_OK}"
                       .encode()).hexdigest()[:12]
     wavp = os.path.join(WORK, f"voice_{key}.wav")
     if not os.path.exists(wavp):
@@ -1765,14 +1815,14 @@ def episode1():
         beats=[
             dict(say=dict(who=L, text="Hey Ethan, why are you hiding your hand?"), pre=0.85, cam=("wide", 1.0, 0.04),
                  move={L: dict(x=.28, t=(0, 0.8))}, expr={L: "curious", E: "nervous"}),
-            dict(say=dict(who=E, text="What? I'm not hiding anything!", speed=1.12), cam=(E, 1.6, 0.04),
+            dict(say=dict(who=E, text="What? I'm not hiding anything!", speed=1.02), cam=(E, 1.6, 0.04),
                  expr={E: "nervous", L: "curious"}),
-            dict(say=dict(who=L, text="Wait, are those dance tickets, two of them? So who's the lucky girl?", speed=1.15),
+            dict(say=dict(who=L, text="Wait, are those dance tickets, two of them? So who's the lucky girl?", speed=1.06),
                  cam=(L, 1.6, 0.04), expr={L: "excited", E: "nervous"}, sfx=[(0.0, "pop", 0.4)],
                  props=[("tickets", dict(anchor=L, dx=140, dy=330, s=0.62, shake=False))]),
             dict(say=dict(who=E, text="Maybe I'll tell you after practice."), cam=(E, 1.7, 0.04),
                  expr={E: "smirk", L: "curious"}),
-            dict(say=dict(who=L, text="Rude! Okay, mystery boy, I'll be right back, so don't run away!", speed=1.15),
+            dict(say=dict(who=L, text="Rude! Okay, mystery boy, I'll be right back, so don't run away!", speed=1.06),
                  cam=(L, 1.55, 0.03), expr={L: [(0, "teasing"), (2.3, "flustered")], E: "smirk"},
                  move={L: dict(x=-.40, t=(2.7, "end"))}, pad=0.3),
             dict(say=dict(who=E, text="She smiled at me, and I knew today was the day.", vo=True), cam=(E, 1.8, 0.05),
@@ -1826,7 +1876,7 @@ def episode1():
                  msg=dict(who=L, text=msg1, at="voice"), cam=("wide", 1.0, 0.0), sfx=[(0.2, "ding", 0.7)]),
             dict(dur=1.2, mood="tense", phone=True, typing=(L, 0.55), expr={E: "nervous"}, cam=("wide", 1.0, 0.0)),
             dict(say=dict(who=S, text="Old basketball court, nine tonight. Please come, I'll tell you everything.",
-                          speed=1.05),
+                          speed=0.98),
                  mood="tense", phone=True, sub=False, pre=0.6, expr={E: "shocked"},
                  msg=dict(who=S, text="Old basketball court. 9 PM tonight. Please come. I'll tell you everything.",
                           at="voice"),
@@ -1862,18 +1912,26 @@ def episode2():
     ball = lambda: ("ball", dict(x=540, y=1180, r=118))  # noqa
     wide = ("wide", 1.0, 0.0)
 
+    # ---- 0. POLL RECAP from Episode 1 ---------------------------------------------------
+    poll = dict(
+        bg="vote", blur=0, mood="bright", fade_in=False,
+        cast={E: dict(x=.5, y=-1500, s=.5, e="neutral")},
+        beats=[dict(say=dict(who=E, text="You voted B. So, here's what happened.", vo=True), pre=0.15, pad=0.9,
+                    dur=4.0, fixed=True, poll=True, sub=False, cam=wide,
+                    sfx=[(0.1, "pop", 0.4), (1.9, "ding", 0.55)])])
+
     # ---- 1. NIGHT: Ethan answers Lily, ignores Sophia -------------------------------
     night = dict(
-        bg="bedroom", blur=4, mood="tense_soft", fade_in=False,
+        bg="bedroom", blur=4, mood="tense_soft",
         cast={E: dict(x=.5, y=340, s=.95, e="worried")},
         beats=[
             dict(say=dict(who=E, text="Sophia asked me to meet her. And I didn't go.", vo=True), pre=0.1,
                  phone=True, msg=dict(who=S, text=sophia_msg, at=-5), expr={E: "worried"},
                  cam=("wide", 1.0, 0.03), sfx=[(0.0, "heart", 0.3)]),
-            dict(say=dict(who=E, text="Pizza tomorrow, yes! Still not telling you who the lucky girl is.", speed=1.12),
+            dict(say=dict(who=E, text="Pizza tomorrow, yes! Still not telling you who the lucky girl is.", speed=1.02),
                  phone=True, sub=False, expr={E: "nervous"}, cam=wide, sfx=[(0.1, "pop", 0.4)],
                  msg=dict(who=E, text="Pizza tomorrow, yes! Still not telling you who the lucky girl is.", at="voice")),
-            dict(say=dict(who=L, text="Boo! Fine. See you at five!", speed=1.15), phone=True, sub=False, pre=0.45,
+            dict(say=dict(who=L, text="Boo! Fine. See you at five!", speed=1.06), phone=True, sub=False, pre=0.45,
                  expr={E: "happy"}, cam=wide, sfx=[(0.4, "ding", 0.6)],
                  msg=dict(who=L, text="Boo! Fine. See you at five!", at="voice")),
             dict(dur=1.6, phone=True, typing=(S, 0.5), expr={E: "worried"}, cam=wide, mood="tense",
@@ -1899,11 +1957,11 @@ def episode2():
         cast={L: dict(x=.2, y=880, s=.7, e="happy"), E: dict(x=.8, y=880, s=.7, e="nervous"),
               M: dict(x=1.4, y=820, s=.7, e="happy"), S: dict(x=1.4, y=820, s=.7, e="cold")},
         beats=[
-            dict(say=dict(who=L, text="Okay, I'm so hungry! Who's ready for pizza?", speed=1.15), pre=0.85,
+            dict(say=dict(who=L, text="Okay, I'm so hungry! Who's ready for pizza?", speed=1.06), pre=0.85,
                  cam=(L, 1.6, 0.04), expr={L: "excited", E: "smirk"}),
-            dict(say=dict(who=E, text="You're weirdly happy today.", speed=1.1), cam=(E, 1.6, 0.04),
+            dict(say=dict(who=E, text="You're weirdly happy today.", speed=1.0), cam=(E, 1.6, 0.04),
                  expr={E: "smirk", L: "happy"}),
-            dict(say=dict(who=L, text="I'm always happy! Where is our pizza?", speed=1.15), cam=(L, 1.6, 0.04),
+            dict(say=dict(who=L, text="I'm always happy! Where is our pizza?", speed=1.06), cam=(L, 1.6, 0.04),
                  expr={L: "teasing", E: "smirk"}),
             dict(say=dict(who=M, text="One pizza, extra cheese. Just how you like it, Lily."), pre=0.9,
                  move={M: dict(x=.5, t=(0, 0.75))}, cam=(M, 1.5, 0.03), props=[("pizza", {})],
@@ -1912,14 +1970,14 @@ def episode2():
                  move={M: dict(x=1.45, t=(0.3, "end"))}, expr={E: "cold", M: "happy", L: "flustered"}, pad=0.15),
             dict(say=dict(who=L, text="That's Max. He's new. He sits behind me in math."), cam=(L, 1.6, 0.03),
                  props=[("pizza", {})], expr={L: [(0, "flustered"), (2.0, "happy")], E: "cold"}),
-            dict(say=dict(who=L, text="Why? Are you jealous?", speed=1.15), cam=(L, 1.6, 0.03),
+            dict(say=dict(who=L, text="Why? Are you jealous?", speed=1.06), cam=(L, 1.6, 0.03),
                  props=[("pizza", {})], expr={L: "teasing", E: "nervous"}),
-            dict(say=dict(who=E, text="What? No! I was just asking.", speed=1.15), cam=(E, 1.6, 0.03),
+            dict(say=dict(who=E, text="What? No! I was just asking.", speed=1.06), cam=(E, 1.6, 0.03),
                  props=[("pizza", {})], expr={E: "nervous", L: "teasing"}),
             dict(say=dict(who=L, text="So, is there anything you want to tell me? Anything at all?"), mood="tense",
                  cam=(L, 1.85, 0.05), props=[("pizza", {})], expr={L: [(0, "soft"), (1.7, "forced_smile")],
                                                                     E: "nervous"}),
-            dict(say=dict(who=E, text="No, nothing! Why?", speed=1.15), mood="tense", cam=(E, 1.7, 0.03),
+            dict(say=dict(who=E, text="No, nothing! Why?", speed=1.06), mood="tense", cam=(E, 1.7, 0.03),
                  props=[("pizza", {})], expr={E: "nervous", L: "forced_smile"}),
             dict(dur=1.9, mood="hush", cam=(S, 1.25, 0.03), props=[("pizza", {})], tint=("#1E2A78", 50),
                  move={S: dict(x=.5, t=(0.0, 1.5), slow=True)}, sfx=[(0.0, "bell", 0.6)],
@@ -1946,7 +2004,11 @@ def episode2():
         options={"A": "Tell Lily the whole truth right now.",
                  "B": "Say you don't know what Sophia means.",
                  "C": "Walk outside with Sophia and talk alone."},
-        scenes=[night, court, pizza, vote])
+        poll=dict(options={"A": "Go meet Sophia tonight.",
+                           "B": "Ignore Sophia and reply to Lily like nothing happened.",
+                           "C": "Call Lily now and tell her Sophia is back."},
+                  votes={"A": 31, "B": 49, "C": 20}, winner="B"),
+        scenes=[poll, night, court, pizza, vote])
 
 
 EPISODES = {1: episode1, 2: episode2}
@@ -2077,6 +2139,7 @@ def prepare(ep):
 # ----------------------------------------------------------------------------
 VOTE_OPTS = {}
 VOTE_FOLLOW = "FOLLOW FOR PART 2"
+POLL = None
 
 
 def beat_at(sc, lt):
@@ -2178,7 +2241,7 @@ def draw_scene(cv, sc, lt, t):
         (x, y, s), moving, slow = char_pos(sc, who, lt)
         E, look, tilt, ename = char_expr(sc, who, lt)
         states[who] = (x * W, y, s)
-        if x < -0.5 or x > 1.5:
+        if x < -0.5 or x > 1.5 or y < -900:
             continue
         ph = CHARS[who]["ph"]
         talk = 0.0
@@ -2229,6 +2292,8 @@ def draw_scene(cv, sc, lt, t):
         ty = b.get("typing")
         typing = ty[0] if ty and blt < ty[1] * b["dur"] else None
         prop_phone(cv, sc, lt, typing)
+    if b.get("poll") and POLL:
+        prop_poll(cv, POLL["options"], POLL["votes"], POLL["winner"], blt)
     if b.get("vote"):
         vtime = blt - (b["pre"] + b["vd"] - 0.4)
         prop_vote(cv, VOTE_OPTS, blt, max(0, vtime), VOTE_FOLLOW)
@@ -2243,7 +2308,7 @@ def srt_time(t):
 
 
 def main():
-    global RS, VOTE_OPTS, VOTE_FOLLOW
+    global RS, VOTE_OPTS, VOTE_FOLLOW, POLL
     ap = argparse.ArgumentParser()
     ap.add_argument("--episode", type=int, default=1)
     ap.add_argument("--preview", action="store_true", help="small and fast test render")
@@ -2263,6 +2328,7 @@ def main():
     ep = EPISODES[args.episode]()
     VOTE_OPTS = ep["options"]
     VOTE_FOLLOW = ep.get("follow", "FOLLOW FOR PART 2")
+    POLL = ep.get("poll")
     print("Writing the voices...")
     scenes, total = prepare(ep)
     print(f"Episode length: {total:.1f} seconds")
