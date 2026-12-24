@@ -191,6 +191,8 @@ CHARS = {
                   eye="#7B4318", blush="#FF7A6B", ph=0.0, name="ETHAN", tag="#2F80FF", girl=False),
     "lily": dict(skin="#FFD3B0", shade="#F2B08A", hair="#C98443", hair_hi="#F6CF93",
                  eye="#17A673", blush="#FF7C9C", ph=1.7, name="LILY", tag="#FFC400", girl=True),
+    "max": dict(skin="#C98F63", shade="#B07448", hair="#7A3E1D", hair_hi="#D08A52",
+                eye="#3B7DD8", blush="#FF8A6B", ph=4.4, name="MAX", tag="#1FA36B", girl=False),
     "sophia": dict(skin="#F4C6A3", shade="#DFA37E", hair="#17142A", hair_hi="#6F7BE8",
                    eye="#7A4DFF", blush="#FF7C9C", ph=3.1, name="SOPHIA", tag="#FF3D81", girl=True),
 }
@@ -218,6 +220,7 @@ EXPR = {
     "heartbroken": dict(eo=0.95, li=0, lo=14, by=-76, bt=22, pu=1.2, mouth="quiver", blush=0.5, tear=True, fx="gloom"),
     "cry": dict(eo=0.85, li=0, lo=18, by=-72, bt=26, pu=1.25, mouth="quiver", blush=0.8, tear=True, cry=True,
                 fx="gloom"),
+    "forced_smile": dict(eo=0.95, li=0, lo=10, by=-76, bt=14, pu=1.1, mouth="fake", blush=0.2),
     "laugh": dict(eo=1.0, li=0, lo=0, by=-80, bt=-2, pu=1.0, mouth="grin", blush=0.8, closed=True),
 }
 NUM_KEYS = ("eo", "li", "lo", "by", "bt", "pu", "blush", "asym")
@@ -312,6 +315,10 @@ def back_hair(cv, who, C, t, rot):
         path = skia.Path()
         path.addOval(R(-168, -212, 168, 60))
         cv.drawPath(path, p)
+    elif who == "max":
+        path = skia.Path()
+        path.addOval(R(-160, -205, 160, 40))
+        cv.drawPath(path, p)
     elif who == "lily":
         sw = hair_wave(t, C["ph"], 1.5) - rot * 5
         tail = skia.Path()
@@ -386,6 +393,24 @@ def body(cv, who, C):
         for sx in (-1, 1):
             cv.drawLine(sx * 52, 240, sx * 56, 360, stroke("#FFFFFF", 9))
             oval(cv, sx * 56, 368, 9, 9, fill("#FFFFFF"))
+    elif who == "max":
+        cv.drawPath(torso, fill("#FFFFFF"))
+        apron = skia.Path()
+        apron.moveTo(-135, 330)
+        apron.lineTo(135, 330)
+        apron.lineTo(160, 1000)
+        apron.lineTo(-160, 1000)
+        apron.close()
+        cv.drawPath(apron, fill("#1FA36B"))
+        for sx in (-1, 1):
+            cv.drawLine(sx * 62, 186, sx * 112, 335, stroke("#1FA36B", 26))
+            cv.drawLine(sx * 62, 186, sx * 112, 335, stroke(OUT, 5, 0))
+        cv.drawPath(apron, stroke(OUT, 6))
+        rrect(cv, 20, 420, 120, 470, 10, fill("#FFFFFF"))
+        rrect(cv, 20, 420, 120, 470, 10, stroke(OUT, 4))
+        text(cv, "MAX", 70, 458, 34, "#2B1730", None)
+        oval(cv, -70, 520, 34, 34, fill("#E63946"))
+        oval(cv, -70, 520, 34, 34, stroke(OUT, 4))
     elif who == "lily":
         cv.drawPath(torso, fill("#FFD23F"))
         for xx in (-150, -100, 100, 150):
@@ -692,6 +717,36 @@ def front_hair(cv, who, C, E, t):
         cv.drawPath(g, stroke(hi, 14, 190))
         for sx in (-0.6, 0.2, 0.7):
             cv.drawLine(sx * 100, -120, sx * 100 + 6, -80, stroke(hi, 5, 150))
+    elif who == "max":
+        for (x0, y0, r0) in [(-132, -168, 44), (-72, -206, 46), (-8, -222, 48), (54, -212, 46),
+                             (112, -184, 44), (148, -128, 38), (-160, -110, 36)]:
+            oval(cv, x0, y0, r0, r0 * 0.9, fill(C["hair"]))
+            oval(cv, x0, y0, r0, r0 * 0.9, stroke(OUT, 5))
+        cap = skia.Path()
+        cap.moveTo(-166, 10)
+        cap.cubicTo(-200, -150, -110, -230, 0, -224)
+        cap.cubicTo(110, -230, 200, -150, 166, 10)
+        cap.lineTo(146, -44)
+        xs = [146, 98, 50, 2, -46, -94, -146]
+        edge = skia.Path()
+        edge.moveTo(146, -44)
+        for a, b in zip(xs[:-1], xs[1:]):
+            cap.quadTo((a + b) / 2, -10, b, -56)
+            edge.quadTo((a + b) / 2, -10, b, -56)
+        cap.lineTo(-166, 10)
+        cap.close()
+        cv.save()
+        cv.clipPath(cl, doAntiAlias=True)
+        cv.translate(0, 14)
+        cv.drawPath(cap, shadow)
+        cv.restore()
+        cv.drawPath(cap, p)
+        cv.drawPath(edge, o)
+        for (x0, y0) in [(-92, -190), (-18, -206), (56, -194), (116, -160)]:
+            g = skia.Path()
+            g.moveTo(x0 - 22, y0 + 8)
+            g.quadTo(x0, y0 - 14, x0 + 22, y0 + 6)
+            cv.drawPath(g, stroke(hi, 8, 190))
     elif who == "lily":
         h = skia.Path()
         h.moveTo(-166, 6)
@@ -881,7 +936,83 @@ def bg_vote():
     return s.makeImageSnapshot()
 
 
-BG_MAKERS = {"hallway": bg_hallway, "bedroom": bg_bedroom, "vote": bg_vote}
+def bg_court():
+    s = make_surface()
+    cv = s.getCanvas()
+    cv.drawRect(R(0, 0, W, 1020), grad_paint(0, 1020, "#0E1440", "#34307A"))
+    oval(cv, 200, 250, 90, 90, fill("#FFF4B0"))
+    oval(cv, 200, 250, 150, 150, fill("#FFF4B0", 40))
+    rnd = np.random.RandomState(3)
+    for _ in range(26):
+        sparkle(cv, rnd.randint(0, W), rnd.randint(0, 700), rnd.uniform(0.25, 0.55), "#FFFFFF", int(rnd.randint(90, 220)))
+    for i in range(14):
+        x = i * 85 - 10
+        h = 120 + (i * 53) % 170
+        cv.drawRect(R(x, 940 - h, x + 80, 1020), fill("#171B52"))
+        for r_ in range(int(h // 46)):
+            if (i + r_) % 2 == 0:
+                cv.drawRect(R(x + 16, 960 - h + r_ * 46, x + 34, 982 - h + r_ * 46), fill("#FFD866", 220))
+    # hoop
+    cv.drawLine(900, 1010, 900, 640, stroke("#2A2A4A", 18))
+    rrect(cv, 740, 380, 1030, 640, 14, fill("#F4F6FF"))
+    rrect(cv, 740, 380, 1030, 640, 14, stroke(OUT, 7))
+    cv.drawRect(R(820, 470, 950, 570), stroke("#E63946", 8))
+    oval(cv, 880, 650, 70, 16, stroke("#FF8A1F", 11))
+    for k in range(-3, 4):
+        cv.drawLine(880 + k * 20, 652, 880 + k * 9, 740, stroke("#FFFFFF", 4, 220))
+    # street lamp
+    cv.drawLine(120, 1010, 120, 420, stroke("#2A2A4A", 14))
+    cv.drawLine(120, 420, 220, 420, stroke("#2A2A4A", 14))
+    oval(cv, 230, 436, 44, 22, fill("#FFF2B0"))
+    cv.drawRect(R(0, 0, W, H), radial_paint(230, 440, 700, [("#FFE9A0", 120, 0), ("#FFE9A0", 0, 1)]))
+    # court
+    cv.drawRect(R(0, 1020, W, H), grad_paint(1020, H, "#D2692F", "#8F3F18"))
+    for k in range(1, 8):
+        y = 1020 + (k ** 1.75) * 16
+        cv.drawLine(0, y, W, y, stroke("#7A3410", 4, 90))
+    oval(cv, 540, 1560, 430, 120, stroke("#FFFFFF", 9, 220))
+    cv.drawLine(540, 1440, 540, H, stroke("#FFFFFF", 9, 220))
+    cv.drawLine(0, 1020, W, 1020, stroke("#FFFFFF", 6, 180))
+    return s.makeImageSnapshot()
+
+
+def bg_pizza():
+    s = make_surface()
+    cv = s.getCanvas()
+    cv.drawRect(R(0, 0, W, 860), grad_paint(0, 860, "#FFB36B", "#FF7F50"))
+    for i in range(14):
+        cv.drawRect(R(i * 80, 0, i * 80 + 80, 70), fill("#E63946" if i % 2 == 0 else "#FFFFFF"))
+    cv.drawLine(0, 70, W, 70, stroke(OUT, 5))
+    for x in (200, 540, 880):
+        cv.drawLine(x, 70, x, 190, stroke(OUT, 5))
+        sh = skia.Path()
+        sh.moveTo(x - 40, 190)
+        sh.lineTo(x + 40, 190)
+        sh.lineTo(x + 85, 262)
+        sh.lineTo(x - 85, 262)
+        sh.close()
+        cv.drawPath(sh, fill("#FFD23F"))
+        cv.drawPath(sh, stroke(OUT, 6))
+        cv.drawRect(R(0, 0, W, H), radial_paint(x, 290, 300, [("#FFF3B0", 150, 0), ("#FFF3B0", 0, 1)]))
+    rrect(cv, 700, 330, 1010, 700, 16, fill("#1F4D3A"))
+    rrect(cv, 700, 330, 1010, 700, 16, stroke("#8B5A2B", 16))
+    text(cv, "MENU", 855, 420, 60, "#FFFFFF", None)
+    for i, (a, b) in enumerate([("PIZZA", "5"), ("PASTA", "6"), ("SODA", "2")]):
+        text(cv, a, 740, 500 + i * 70, 46, "#FFE9A0", None, align="left")
+        text(cv, "$" + b, 975, 500 + i * 70, 46, "#FFE9A0", None, align="right")
+    rrect(cv, 60, 340, 380, 700, 18, fill("#8FD3FF"))
+    cv.drawLine(220, 340, 220, 700, stroke("#FFFFFF", 8))
+    rrect(cv, 60, 340, 380, 700, 18, stroke(OUT, 7))
+    text(cv, "OPEN", 220, 560, 90, "#FF4D8D", "#FFFFFF", 0.1)
+    cv.drawRect(R(0, 760, W, 880), fill("#8B5A2B"))
+    cv.drawRect(R(0, 760, W, 790), fill("#B07A45"))
+    cv.drawRect(R(0, 880, W, H), grad_paint(880, H, "#7A4B2A", "#4E2C14"))
+    for k in range(1, 12):
+        cv.drawLine(0, 880 + k * 90, W, 880 + k * 90, stroke("#3E220E", 4, 120))
+    return s.makeImageSnapshot()
+
+
+BG_MAKERS = {"hallway": bg_hallway, "bedroom": bg_bedroom, "vote": bg_vote, "court": bg_court, "pizza": bg_pizza}
 
 
 def get_bg(name, blur):
@@ -1044,6 +1175,46 @@ def prop_cups(cv, x, y, s, lt, spill):
         hand_open(cv, x + sx * 150, y + 60 * s, 0.9, skin, lt)
 
 
+def prop_table(cv, pizza):
+    cv.drawRect(R(0, 1200, W, H), grad_paint(1200, H, "#E63946", "#A82634"))
+    for r in range(0, 13):
+        for c in range(0, 12):
+            if (r + c) % 2 == 0:
+                cv.drawRect(R(c * 100 - 20, 1224 + r * 60, c * 100 + 80, 1284 + r * 60), fill("#FFFFFF", 45))
+    cv.drawRect(R(0, 1200, W, 1226), fill("#FFFFFF", 80))
+    cv.drawLine(0, 1200, W, 1200, stroke(OUT, 6))
+    if pizza:
+        oval(cv, 540, 1390, 330, 104, fill("#FFFFFF", 60))
+        oval(cv, 540, 1380, 300, 94, fill("#E9A14B"))
+        oval(cv, 540, 1380, 300, 94, stroke(OUT, 6))
+        oval(cv, 540, 1376, 266, 78, fill("#FFD36B"))
+        for (px, py) in [(430, 1356), (540, 1334), (650, 1360), (480, 1408), (600, 1410), (380, 1392), (700, 1398)]:
+            oval(cv, px, py, 28, 14, fill("#D7263D"))
+            oval(cv, px, py, 28, 14, stroke(OUT, 3))
+        for a in (-0.55, 0.0, 0.55):
+            cv.drawLine(540 - math.cos(a) * 250, 1376 - math.sin(a) * 66, 540 + math.cos(a) * 250,
+                        1376 + math.sin(a) * 66, stroke("#C8862F", 4, 180))
+
+
+def prop_ball(cv, x, y, r, t):
+    cv.save()
+    cv.translate(x, y + math.sin(t * 2) * 3)
+    oval(cv, 0, 0, r, r, fill("#FF8A1F"))
+    cv.save()
+    cv.clipPath(skia.Path().addOval(R(-r, -r, r, r)), doAntiAlias=True)
+    cv.drawLine(0, -r, 0, r, stroke(OUT, 6))
+    cv.drawLine(-r, 0, r, 0, stroke(OUT, 6))
+    for sx in (-1, 1):
+        a = skia.Path()
+        a.moveTo(sx * r * 0.55, -r)
+        a.quadTo(sx * r * 0.1, 0, sx * r * 0.55, r)
+        cv.drawPath(a, stroke(OUT, 6))
+    cv.restore()
+    oval(cv, 0, 0, r, r, stroke(OUT, 7))
+    oval(cv, -r * 0.35, -r * 0.4, r * 0.18, r * 0.12, fill("#FFFFFF", 110))
+    cv.restore()
+
+
 def prop_whisper(cv, label, x, y, t, delay):
     if t < delay:
         return
@@ -1093,14 +1264,17 @@ def prop_phone(cv, sc, lt, typing):
         cv.save()
         cv.translate(l + 40, y)
         cv.scale(1, k)
-        oval(cv, 36, 36, 36, 36, fill(C["tag"]))
-        oval(cv, 36, 36, 36, 36, stroke(OUT, 4))
-        text(cv, C["name"][0], 36, 52, 40, "#FFFFFF", OUT, 0.15)
-        bc = "#FFE9A0" if who == "lily" else "#FFC2DA"
-        rrect(cv, 90, 0, 590, bh, 34, fill(bc))
-        rrect(cv, 90, 0, 590, bh, 34, stroke(OUT, 4))
+        right = (who == "ethan")
+        ax = 590 if right else 36
+        oval(cv, ax, 36, 36, 36, fill(C["tag"]))
+        oval(cv, ax, 36, 36, 36, stroke(OUT, 4))
+        text(cv, C["name"][0], ax, 52, 40, "#FFFFFF", OUT, 0.15)
+        bc = {"lily": "#FFE9A0", "sophia": "#FFC2DA", "ethan": "#BFE0FF"}.get(who, "#FFFFFF")
+        bx0, bx1 = (50, 550) if right else (90, 590)
+        rrect(cv, bx0, 0, bx1, bh, 34, fill(bc))
+        rrect(cv, bx0, 0, bx1, bh, 34, stroke(OUT, 4))
         for j, ln in enumerate(lines):
-            text(cv, ln, 118, 50 + j * 52, 42, "#2B1730", None, align="left")
+            text(cv, ln, bx0 + 28, 50 + j * 52, 42, "#2B1730", None, align="left")
         cv.restore()
         y += bh + 26
     if typing:
@@ -1118,7 +1292,7 @@ def prop_phone(cv, sc, lt, typing):
         cv.restore()
 
 
-def prop_vote(cv, opts, t, vtime):
+def prop_vote(cv, opts, t, vtime, follow="FOLLOW FOR PART 2"):
     text(cv, "WHAT SHOULD", 540, 640, 92, "#FFE14D", "#2B1730", 0.16)
     text(cv, "ETHAN DO?", 540, 740, 104, "#FFFFFF", "#2B1730", 0.16)
     cols = [("#FF5A5F", "A"), ("#2FA8FF", "B"), ("#22C55E", "C")]
@@ -1161,7 +1335,7 @@ def prop_vote(cv, opts, t, vtime):
         cv.save()
         cv.translate(540, 1565)
         cv.scale(k, k)
-        text(cv, "FOLLOW FOR PART 2", 0, 0, 56, "#FFFFFF", OUT, 0.2)
+        text(cv, follow, 0, 0, 56, "#FFFFFF", OUT, 0.2)
         cv.restore()
 
 # ----------------------------------------------------------------------------
@@ -1181,6 +1355,9 @@ VOICES = {
     "lily": dict(kokoro="af_bella", k_speed=1.12, k_shift=1.07,
                  edge=["en-US-AvaMultilingualNeural", "en-US-EmmaMultilingualNeural", "en-US-AriaNeural"],
                  rate="+10%", pitch="+16Hz", esp="-v en-us+f3 -s 190 -p 85"),
+    "max": dict(kokoro="am_michael", k_speed=1.06, k_shift=1.03,
+                edge=["en-US-AndrewMultilingualNeural", "en-US-EricNeural", "en-US-GuyNeural"],
+                rate="+4%", pitch="+2Hz", esp="-v en-us+m1 -s 165 -p 38"),
     "sophia": dict(kokoro="bf_alice", k_speed=1.03, k_shift=1.04,
                    edge=["en-GB-LibbyNeural", "en-IE-EmilyNeural", "en-US-MichelleNeural"],
                    rate="+2%", pitch="+12Hz", esp="-v en-gb+f2 -s 168 -p 62"),
@@ -1398,6 +1575,9 @@ def sfx_make(name):
         n = np.convolve(n, np.ones(10) / 10, mode="same")
         thud = np.sin(2 * np.pi * 120 * t) * np.exp(-t * 14) * 0.5
         return n * np.exp(-t * 6) * 0.9 + thud
+    if name == "bell":
+        t = tt(1.0)
+        return (np.sin(2 * np.pi * 784 * t) * np.exp(-t * 5) + np.where(t > 0.28, np.sin(2 * np.pi * 659 * (t - 0.28)) * np.exp(-(t - 0.28) * 5), 0)) * 0.35
     if name == "rise":
         t = tt(1.2)
         return np.sin(2 * np.pi * np.cumsum(180 + 600 * t ** 2) / SR) * t ** 2 * 0.2
@@ -1557,7 +1737,7 @@ def write_wav(path, sig):
 XF = 0.45   # length of the soft dissolve between scenes (seconds)
 
 TILT = {"curious": 6, "sad": -4, "hurt": -3, "hurt_smile": -4, "teasing": 5, "flustered": -4,
-        "worried": -3, "smirk": 3, "soft": -2, "nervous": 2, "heartbroken": -5, "cry": -6}
+        "worried": -3, "smirk": 3, "soft": -2, "nervous": 2, "heartbroken": -5, "cry": -6, "forced_smile": -3}
 
 
 def episode1():
@@ -1672,7 +1852,104 @@ def episode1():
         scenes=[hook, hall, corner, night, vote])
 
 
-EPISODES = {1: episode1}
+
+# ----------------------------------------------------------------------------
+# EPISODE 2  (viewers chose B: Ethan ignores Sophia and texts Lily like nothing happened)
+# ----------------------------------------------------------------------------
+def episode2():
+    E, L, S, M = "ethan", "lily", "sophia", "max"
+    sophia_msg = "Old basketball court. 9 PM tonight. Please come. I'll tell you everything."
+    ball = lambda: ("ball", dict(x=540, y=1180, r=118))  # noqa
+    wide = ("wide", 1.0, 0.0)
+
+    # ---- 1. NIGHT: Ethan answers Lily, ignores Sophia -------------------------------
+    night = dict(
+        bg="bedroom", blur=4, mood="tense_soft", fade_in=False,
+        cast={E: dict(x=.5, y=340, s=.95, e="worried")},
+        beats=[
+            dict(say=dict(who=E, text="Sophia asked me to meet her. And I didn't go.", vo=True), pre=0.1,
+                 phone=True, msg=dict(who=S, text=sophia_msg, at=-5), expr={E: "worried"},
+                 cam=("wide", 1.0, 0.03), sfx=[(0.0, "heart", 0.3)]),
+            dict(say=dict(who=E, text="Pizza tomorrow, yes! Still not telling you who the lucky girl is.", speed=1.12),
+                 phone=True, sub=False, expr={E: "nervous"}, cam=wide, sfx=[(0.1, "pop", 0.4)],
+                 msg=dict(who=E, text="Pizza tomorrow, yes! Still not telling you who the lucky girl is.", at="voice")),
+            dict(say=dict(who=L, text="Boo! Fine. See you at five!", speed=1.15), phone=True, sub=False, pre=0.45,
+                 expr={E: "happy"}, cam=wide, sfx=[(0.4, "ding", 0.6)],
+                 msg=dict(who=L, text="Boo! Fine. See you at five!", at="voice")),
+            dict(dur=1.6, phone=True, typing=(S, 0.5), expr={E: "worried"}, cam=wide, mood="tense",
+                 sfx=[(0.0, "buzz", 0.6)],
+                 pops=[("8:58 PM", dict(x=540, y=1650, size=84, color="#FFFFFF", t0=0.1))]),
+        ])
+
+    # ---- 2. THE COURT: Sophia waits alone -------------------------------------------------
+    court = dict(
+        bg="court", blur=3, mood="sad",
+        cast={S: dict(x=.5, y=760, s=1.1, e="soft")},
+        beats=[
+            dict(dur=1.2, cam=(S, 1.25, 0.03), expr={S: "soft"}, props=[ball()],
+                 pops=[("9:00 PM", dict(x=540, y=330, size=96, color="#FFE14D", t0=0.2))]),
+            dict(say=dict(who=S, text="He's not coming."), cam=(S, 1.7, 0.04), expr={S: "sad"}, props=[ball()]),
+            dict(say=dict(who=S, text="Of course he's not. Okay, then I'll find him tomorrow."), cam=(S, 1.8, 0.04),
+                 expr={S: [(0, "sad"), (1.5, "cold")]}, props=[ball()], pad=0.45),
+        ])
+
+    # ---- 3. THE PIZZA PLACE ---------------------------------------------------------------
+    pizza = dict(
+        bg="pizza", blur=5, mood="bright", table=True,
+        cast={L: dict(x=.2, y=880, s=.7, e="happy"), E: dict(x=.8, y=880, s=.7, e="nervous"),
+              M: dict(x=1.4, y=820, s=.7, e="happy"), S: dict(x=1.4, y=820, s=.7, e="cold")},
+        beats=[
+            dict(say=dict(who=L, text="Okay, I'm so hungry! Who's ready for pizza?", speed=1.15), pre=0.85,
+                 cam=(L, 1.6, 0.04), expr={L: "excited", E: "smirk"}),
+            dict(say=dict(who=E, text="You're weirdly happy today.", speed=1.1), cam=(E, 1.6, 0.04),
+                 expr={E: "smirk", L: "happy"}),
+            dict(say=dict(who=L, text="I'm always happy! Where is our pizza?", speed=1.15), cam=(L, 1.6, 0.04),
+                 expr={L: "teasing", E: "smirk"}),
+            dict(say=dict(who=M, text="One pizza, extra cheese. Just how you like it, Lily."), pre=0.9,
+                 move={M: dict(x=.5, t=(0, 0.75))}, cam=(M, 1.5, 0.03), props=[("pizza", {})],
+                 expr={M: "happy", L: "flustered", E: "cold"}, sfx=[(0.0, "pop", 0.4)]),
+            dict(say=dict(who=E, text="Who's that guy?"), cam=(E, 1.6, 0.03), props=[("pizza", {})],
+                 move={M: dict(x=1.45, t=(0.3, "end"))}, expr={E: "cold", M: "happy", L: "flustered"}, pad=0.15),
+            dict(say=dict(who=L, text="That's Max. He's new. He sits behind me in math."), cam=(L, 1.6, 0.03),
+                 props=[("pizza", {})], expr={L: [(0, "flustered"), (2.0, "happy")], E: "cold"}),
+            dict(say=dict(who=L, text="Why? Are you jealous?", speed=1.15), cam=(L, 1.6, 0.03),
+                 props=[("pizza", {})], expr={L: "teasing", E: "nervous"}),
+            dict(say=dict(who=E, text="What? No! I was just asking.", speed=1.15), cam=(E, 1.6, 0.03),
+                 props=[("pizza", {})], expr={E: "nervous", L: "teasing"}),
+            dict(say=dict(who=L, text="So, is there anything you want to tell me? Anything at all?"), mood="tense",
+                 cam=(L, 1.85, 0.05), props=[("pizza", {})], expr={L: [(0, "soft"), (1.7, "forced_smile")],
+                                                                    E: "nervous"}),
+            dict(say=dict(who=E, text="No, nothing! Why?", speed=1.15), mood="tense", cam=(E, 1.7, 0.03),
+                 props=[("pizza", {})], expr={E: "nervous", L: "forced_smile"}),
+            dict(dur=1.9, mood="hush", cam=(S, 1.25, 0.03), props=[("pizza", {})], tint=("#1E2A78", 50),
+                 move={S: dict(x=.5, t=(0.0, 1.5), slow=True)}, sfx=[(0.0, "bell", 0.6)],
+                 expr={S: "cold", E: [(0, "nervous"), (1.0, "shocked")], L: "curious"}),
+            dict(say=dict(who=S, text="Hi, Ethan. I waited for you last night."), mood="sad", cam=(S, 1.7, 0.04),
+                 props=[("pizza", {})], tint=("#1E2A78", 40), expr={S: [(0, "soft"), (1.9, "sad")], E: "shocked"}),
+            dict(say=dict(who=L, text="Last night?"), mood="tense", cam=(L, 1.9, 0.05), props=[("pizza", {})],
+                 tint=("#1E2A78", 40), expr={L: "shocked", E: "worried", S: "sad"}, pad=0.5,
+                 sfx=[(0.0, "heart", 0.35)]),
+        ])
+
+    # ---- 4. VOTE ----------------------------------------------------------------------------
+    vote = dict(
+        bg="vote", blur=0, mood="tense_soft",
+        cast={E: dict(x=.5, y=330, s=.95, e="worried")},
+        beats=[dict(say=dict(who=E, text="Comment A, B or C. I think I'm in so much trouble.", vo=True),
+                    vote=True, sub=False, pad=1.9, fixed=True, expr={E: "worried"}, cam=wide,
+                    sfx=[(0.0, "rise", 0.25)])])
+
+    return dict(
+        title="She Came Back at the Worst Time - Episode 2",
+        file="episode_02",
+        follow="FOLLOW FOR PART 3",
+        options={"A": "Tell Lily the whole truth right now.",
+                 "B": "Say you don't know what Sophia means.",
+                 "C": "Walk outside with Sophia and talk alone."},
+        scenes=[night, court, pizza, vote])
+
+
+EPISODES = {1: episode1, 2: episode2}
 
 
 # ----------------------------------------------------------------------------
@@ -1799,6 +2076,7 @@ def prepare(ep):
 # FRAME DRAWING
 # ----------------------------------------------------------------------------
 VOTE_OPTS = {}
+VOTE_FOLLOW = "FOLLOW FOR PART 2"
 
 
 def beat_at(sc, lt):
@@ -1926,7 +2204,11 @@ def draw_scene(cv, sc, lt, t):
         for k in range(8):
             cv.drawLine(40, 260 + k * 18, 230, 260 + k * 18, stroke(OUT, 6, 140))
         cv.drawRect(R(255, 0, 300, H), fill("#1E5FCC"))
+    if sc.get("table"):
+        prop_table(cv, any(n == "pizza" for n, _ in b.get("props", [])))
     for name, kw in b.get("props", []):
+        if name == "ball":
+            prop_ball(cv, kw["x"], kw["y"], kw["r"], t)
         if name == "tickets":
             ax, ay, asc = states[kw["anchor"]]
             skin = CHARS[kw["anchor"]]["skin"]
@@ -1949,7 +2231,7 @@ def draw_scene(cv, sc, lt, t):
         prop_phone(cv, sc, lt, typing)
     if b.get("vote"):
         vtime = blt - (b["pre"] + b["vd"] - 0.4)
-        prop_vote(cv, VOTE_OPTS, blt, max(0, vtime))
+        prop_vote(cv, VOTE_OPTS, blt, max(0, vtime), VOTE_FOLLOW)
     cv.drawRect(R(0, 0, W, H), radial_paint(W / 2, H / 2, H * 0.78,
                                             [("#000000", 0, 0), ("#000000", 0, 0.55), ("#000000", 110, 1)]))
     draw_subtitle(cv, b, blt)
@@ -1961,7 +2243,7 @@ def srt_time(t):
 
 
 def main():
-    global RS, VOTE_OPTS
+    global RS, VOTE_OPTS, VOTE_FOLLOW
     ap = argparse.ArgumentParser()
     ap.add_argument("--episode", type=int, default=1)
     ap.add_argument("--preview", action="store_true", help="small and fast test render")
@@ -1980,6 +2262,7 @@ def main():
     load_font()
     ep = EPISODES[args.episode]()
     VOTE_OPTS = ep["options"]
+    VOTE_FOLLOW = ep.get("follow", "FOLLOW FOR PART 2")
     print("Writing the voices...")
     scenes, total = prepare(ep)
     print(f"Episode length: {total:.1f} seconds")
